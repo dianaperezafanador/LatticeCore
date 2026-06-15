@@ -19,24 +19,18 @@
 // the heap-ref model (e.g. LatticeCAPI) force the FRT layout with
 // -DLATTICE_HAS_FRT=1.
 //
-// Order matters: tvOS/watchOS define __IPHONE_OS_VERSION_MIN_REQUIRED too (as
-// their base 9.0 alias), so their checks must come before the iOS check or
-// they'd always take the iOS branch.
+// Default: the value-type path (0). The FRT path requires the C++ headers to be
+// processed with a deployment-min ≥ the FRT floor — but during Swift's C++-interop
+// header import, __IPHONE_OS_VERSION_MIN_REQUIRED frequently resolves to the SDK
+// default (≥ 16.4) even when the Swift side is built for a lower target (e.g. the
+// iOS-15 package floor). That desync makes Swift import the *_ref types as
+// foreign references (`@available(iOS 16.4)`) while using them below the floor →
+// "'swift_lattice_ref' is only available in iOS 16.4.0 or newer". Defaulting to
+// the value-type path (std::shared_ptr-backed, identical ownership, available on
+// every OS) makes the bridge back-deploy reliably. Opt into the FRT optimization
+// explicitly with -DLATTICE_HAS_FRT=1 only where the deployment-min is guaranteed.
 #ifndef LATTICE_HAS_FRT
-#if defined(__APPLE__)
-#  include <Availability.h>
-#endif
-#if defined(__TV_OS_VERSION_MIN_REQUIRED) && __TV_OS_VERSION_MIN_REQUIRED < 160400
 #  define LATTICE_HAS_FRT 0
-#elif defined(__WATCH_OS_VERSION_MIN_REQUIRED) && __WATCH_OS_VERSION_MIN_REQUIRED < 90400
-#  define LATTICE_HAS_FRT 0
-#elif defined(__IPHONE_OS_VERSION_MIN_REQUIRED) && __IPHONE_OS_VERSION_MIN_REQUIRED < 160400
-#  define LATTICE_HAS_FRT 0
-#elif defined(__MAC_OS_X_VERSION_MIN_REQUIRED) && __MAC_OS_X_VERSION_MIN_REQUIRED < 130300
-#  define LATTICE_HAS_FRT 0
-#else
-#  define LATTICE_HAS_FRT 1
-#endif
 #endif  // !defined(LATTICE_HAS_FRT)
 
 #if __has_include(<swift/bridging.hpp>)
